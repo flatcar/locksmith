@@ -85,11 +85,23 @@ func (s *Semaphore) removeHolder(h string) error {
 	return nil
 }
 
+// isHolder reports whether id h is in the list of holders in the semaphore
+func (s *Semaphore) isHolder(h string) bool {
+	loc := sort.SearchStrings(s.Holders, h)
+	return loc < len(s.Holders) && s.Holders[loc] == h
+}
+
 // Lock adds a holder with id h to the semaphore
-// It adds the id h to the list of holders, returning ErrExist the id already
+// It adds the id h to the list of holders, returning ErrExist if the id already
 // exists, then it subtracts one from the semaphore. If the semaphore is already
 // held by the maximum number of people it returns an error.
 func (s *Semaphore) Lock(h string) error {
+	// Check this before the capacity, otherwise a holder can't tell that it
+	// already has the lock when all slots are taken.
+	if s.isHolder(h) {
+		return ErrExist
+	}
+
 	if s.Semaphore <= 0 {
 		return fmt.Errorf("semaphore is at %v", s.Semaphore)
 	}
